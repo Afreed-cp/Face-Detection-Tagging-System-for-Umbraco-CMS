@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Face Detection</title>
+</head>
+<body>
+    <div ng-controller="FaceDetectionController">
+        <div class="face-detection-app">
+            <div class="umb-box">
+                <div class="umb-box-header">
+                    <h3 class="umb-box-title">Face Detection & Recognition</h3>
+                </div>
+                <div class="umb-box-content">
+                    <div class="face-detection-status" ng-if="!isProcessing">
+                        <p>Click "Detect Faces" to analyze this image for faces and automatically tag recognized people.</p>
+                        <div ng-if="!mediaItem" class="alert alert-warning">
+                            <i class="icon-alert"></i> No media item detected. Please ensure you're viewing an image in the media section.
+                        </div>
+                        <div ng-if="mediaItem" class="alert alert-info">
+                            <i class="icon-info"></i> Media item found: {{mediaItem.name || mediaItem.udi || 'Unknown'}}
+                        </div>
+                        <button class="btn btn-primary" ng-click="detectFaces()" ng-disabled="!mediaItem">
+                            <i class="icon-search"></i> Detect Faces
+                        </button>
+                        <button class="btn btn-secondary" ng-click="refreshMediaItem()" style="margin-left: 10px;">
+                            <i class="icon-refresh"></i> Refresh Media Item
+                        </button>
+                        <button class="btn btn-info" ng-click="testController()" style="margin-left: 10px;">
+                            <i class="icon-test"></i> Test Controller
+                        </button>
+                        <button class="btn btn-warning" ng-click="testImagePath()" style="margin-left: 10px;">
+                            <i class="icon-image"></i> Test Image Path
+                        </button>
+                        <button class="btn btn-info" ng-click="testGetPeople()" style="margin-left: 10px;">
+                            <i class="icon-users"></i> Test Get People
+                        </button>
+                        <button class="btn btn-danger" ng-click="clearDatabase()" style="margin-left: 10px;">
+                            <i class="icon-delete"></i> Clear Database
+                        </button>
+
+                    </div>
+                    
+                    <div class="face-detection-loading" ng-if="isProcessing">
+                        <div class="umb-load-indicator">
+                            <div class="umb-load-indicator__overlay"></div>
+                            <div class="umb-load-indicator__content">
+                                <div class="umb-load-indicator__spinner"></div>
+                                <div class="umb-load-indicator__text">Processing image...</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="face-detection-results" ng-if="detectionResults && !isProcessing">
+                        <div class="umb-box">
+                            <div class="umb-box-header">
+                                <h4 class="umb-box-title">Detection Results</h4>
+                                <span class="badge badge-info">{{detectedFaces.length}} face(s) detected</span>
+                            </div>
+                            <div class="umb-box-content">
+                                <div class="face-list">
+                                    <div class="face-item" ng-repeat="face in detectedFaces">
+                                        <div class="face-info">
+                                            <div class="face-thumbnail">
+                                                <img ng-src="{{face.thumbnailUrl}}" alt="Face thumbnail" ng-if="face.thumbnailUrl">
+                                                <div class="no-thumbnail" ng-if="!face.thumbnailUrl">
+                                                    <i class="icon-user"></i>
+                                                </div>
+                                            </div>
+                                            <div class="face-details">
+                                                <div class="face-name">
+                                                    <span ng-if="face.recognizedPersonName && face.recognizedPersonName !== 'Unknown'" 
+                                                          class="recognized-person">
+                                                        {{face.recognizedPersonName}}
+                                                    </span>
+                                                    <span ng-if="!face.recognizedPersonName || face.recognizedPersonName === 'Unknown'" 
+                                                          class="unknown-person">
+                                                        Unknown Person
+                                                    </span>
+                                                </div>
+                                                <div class="face-confidence" ng-if="face.confidence">
+                                                    Confidence: {{(face.confidence * 100).toFixed(1)}}%
+                                                </div>
+                                                <div class="face-coordinates">
+                                                    Position: ({{face.x}}, {{face.y}}) - {{face.width}}x{{face.height}}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="face-actions">
+                <button class="btn btn-small btn-primary" ng-click="showTagForm(face, $index)" 
+                                                    ng-if="!face.recognizedPersonName || face.recognizedPersonName === 'Unknown'">
+                                                <i class="icon-user-add"></i> Tag Person
+                                            </button>
+                <button class="btn btn-small btn-secondary" ng-click="showEditForm(face, $index)" 
+                                                    ng-if="face.recognizedPersonName && face.recognizedPersonName !== 'Unknown'">
+                                                <i class="icon-edit"></i> Edit
+                                            </button>
+            </div>
+            
+            <!-- Inline Tag Form -->
+            <div ng-if="face.showTagForm" class="face-tag-form">
+                <div class="umb-box">
+                    <div class="umb-box-header">
+                        <h3>Tag Person - Face {{$index + 1}}</h3>
+                    </div>
+                    <div class="umb-box-content">
+                        <!-- Recognition Info (for recognized faces) -->
+                        <div ng-if="face.isRecognized" class="recognition-info">
+                            <strong>Current Recognition:</strong> {{face.recognizedPersonName}} ({{(face.recognitionConfidence * 100).toFixed(1)}}% confidence)
+                        </div>
+                        
+                        <!-- For recognized people: Edit mode -->
+                        <div ng-if="face.isRecognized">
+                            <div class="form-group">
+                                <label class="form-label">Person Name:</label>
+                                <input type="text" class="form-control" ng-model="face.editPersonName" placeholder="Enter person name" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Email (optional):</label>
+                                <input type="email" class="form-control" ng-model="face.editPersonEmail" placeholder="Enter email">
+                            </div>
+                            <div class="btn-toolbar">
+                                <button class="btn btn-primary" ng-click="savePerson(face)" ng-disabled="!face.editPersonName">Save Changes</button>
+                                <button class="btn btn-link" ng-click="cancelTagForm(face)">Cancel</button>
+                            </div>
+                        </div>
+                        
+                        <!-- For unrecognized people: Selection mode -->
+                        <div ng-if="!face.isRecognized">
+                            <div class="form-group">
+                                <label class="form-label">Select from existing people:</label>
+                                <div class="list-group mb-3">
+                                    <div ng-if="loadingPeople" class="text-center text-muted">Loading people...</div>
+                                    <div ng-if="!loadingPeople && (!people || people.length === 0)" class="text-center text-muted">No people in database yet</div>
+                                    <div ng-if="!loadingPeople && people && people.length > 0">
+                                        <div ng-repeat="person in people" class="list-group-item d-flex justify-content-between align-items-center" 
+                                             ng-click="selectPerson(face, person)">
+                                            <div>
+                                                <strong>{{person.Name}}</strong>
+                                                <br><small class="text-muted" ng-if="person.Email">{{person.Email}}</small>
+                                            </div>
+                                            <div class="text-end">
+                                                <span class="badge bg-primary">{{person.TotalTags}} tags</span>
+                                                <br><small class="text-muted">{{person.RecognitionCount}} recognitions</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <hr>
+                            
+                            <div class="form-group">
+                                <label class="form-label">Or add new person:</label>
+                                <input type="text" class="form-control mb-2" ng-model="face.newPersonName" placeholder="Enter new person name">
+                                <input type="email" class="form-control" ng-model="face.newPersonEmail" placeholder="Enter email (optional)">
+                            </div>
+                            <div class="btn-toolbar">
+                                <button class="btn btn-success" ng-click="addNewPerson(face)" ng-disabled="!face.newPersonName">Add New Person</button>
+                                <button class="btn btn-link" ng-click="cancelTagForm(face)">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Inline Edit Form -->
+            <div ng-if="face.showEditForm" class="face-edit-form">
+                <div class="umb-box">
+                    <div class="umb-box-header">
+                        <h3>Edit Person - {{face.recognizedPersonName}}</h3>
+                    </div>
+                    <div class="umb-box-content">
+                        <div class="form-group">
+                            <label class="form-label">Person Name:</label>
+                            <input type="text" class="form-control" ng-model="face.editPersonName" placeholder="Enter person name" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Email (optional):</label>
+                            <input type="email" class="form-control" ng-model="face.editPersonEmail" placeholder="Enter email">
+                        </div>
+                        <div class="btn-toolbar">
+                            <button class="btn btn-primary" ng-click="savePersonEdit(face)" ng-disabled="!face.editPersonName">Save Changes</button>
+                            <button class="btn btn-link" ng-click="cancelEditForm(face)">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="face-detection-error" ng-if="errorMessage">
+                        <div class="alert alert-error">
+                            <i class="icon-alert"></i>
+                            {{errorMessage}}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Inline Edit Form -->
+        <div ng-if="face.showEditForm" class="face-edit-form">
+            <div class="umb-box">
+                <div class="umb-box-header">
+                    <h3>Edit Person - {{face.recognizedPersonName}}</h3>
+                </div>
+                <div class="umb-box-content">
+                    <div class="form-group">
+                        <label class="form-label">Person Name:</label>
+                        <input type="text" class="form-control" ng-model="face.editPersonName" placeholder="Enter person name" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email (optional):</label>
+                        <input type="email" class="form-control" ng-model="face.editPersonEmail" placeholder="Enter email">
+                    </div>
+                    <div class="btn-toolbar">
+                        <button class="btn btn-primary" ng-click="savePersonEdit(face)" ng-disabled="!face.editPersonName">Save Changes</button>
+                        <button class="btn btn-link" ng-click="cancelEditForm(face)">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 

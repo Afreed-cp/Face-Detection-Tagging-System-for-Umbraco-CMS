@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Test Overlay</title>
+    <style>
+        .umb-dialog-body {
+            padding: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-link {
+            background: none;
+            color: #007bff;
+            text-decoration: underline;
+        }
+        .umb-dialog-footer {
+            padding: 15px 20px;
+            border-top: 1px solid #eee;
+            background-color: #f8f9fa;
+        }
+        .umb-btn-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        .alert {
+            padding: 12px 16px;
+            margin-bottom: 15px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+        }
+        .alert-success {
+            color: #155724;
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+        }
+    </style>
+</head>
+<body>
+    <div ng-controller="TestOverlayController">
+        <div class="umb-dialog-body">
+            <div class="alert alert-success">
+                <strong>Success!</strong> This is a test overlay to verify the overlay service is working.
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Test Input:</label>
+                <input type="text" class="form-control" ng-model="testValue" placeholder="Enter test value">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Model Data:</label>
+                <pre>{{model | json}}</pre>
+            </div>
+        </div>
+        
+        <div class="umb-dialog-footer">
+            <div class="umb-btn-toolbar">
+                <button class="btn btn-link" ng-click="close()">Cancel</button>
+                <button class="btn btn-primary" ng-click="save()">Save Test</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 

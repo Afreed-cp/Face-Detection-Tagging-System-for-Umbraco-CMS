@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Edit Person</title>
+</head>
+<body>
+    <div ng-controller="EditPersonDialogController">
+        <div class="umb-dialog-body">
+            <div class="form-group">
+                <label for="personName">Person Name *</label>
+                <input type="text" id="personName" class="form-control" ng-model="personName" placeholder="Enter person's name" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="personEmail">Email (Optional)</label>
+                <input type="email" id="personEmail" class="form-control" ng-model="personEmail" placeholder="Enter person's email">
+            </div>
+        </div>
+        
+        <div class="umb-dialog-footer">
+            <div class="btn-toolbar umb-btn-toolbar pull-right">
+                <button class="btn btn-link" ng-click="close()">Cancel</button>
+                <button class="btn btn-primary" ng-click="save()" ng-disabled="!personName">Save</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 

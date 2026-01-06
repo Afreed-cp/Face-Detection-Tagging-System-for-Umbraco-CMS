@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>People Management</title>
+</head>
+<body>
+    <!-- The key fix: Add ng-controller directive to bind the controller -->
+    <div ng-controller="PeopleController" class="umb-box">
+        <div class="umb-box-header">
+            <h3>
+                <i class="icon-users"></i> People Management
+            </h3>
+        </div>
+        
+        <div class="umb-box-content">
+            <!-- Search Section -->
+            <div class="search-container">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="input-group">
+                            <input type="text" ng-model="searchQuery" class="form-control" placeholder="Search people by name..." ng-change="searchPeople()">
+                            <span class="input-group-text">
+                                <i class="icon-search"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <!-- Space for future buttons if needed -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div ng-if="loading" class="text-center mt-4">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+
+            <!-- People Grid -->
+            <div ng-if="!loading" class="people-grid">
+                <div ng-if="people.length === 0" class="text-center">
+                    <p class="text-muted">No people found.</p>
+                </div>
+                
+                <div ng-if="people.length > 0" class="people-grid">
+                    <div ng-repeat="person in people" class="person-item">
+                        <div class="person-card" ng-click="showPersonOverlayJSFromAngular(person)">
+                            <div class="thumbnail-container">
+                                <img ng-if="person.PrimaryThumbnail" 
+                                     ng-src="{{person.PrimaryThumbnail.ThumbnailUrl}}" 
+                                     ng-alt="{{person.Name}}"
+                                     class="person-thumbnail"
+                                     onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDE1MCAxNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIiBmaWxsPSIjZGRkIi8+Cjx0ZXh0IHg9Ijc1IiB5PSI3NSIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+Tm8gSW1hZ2U8L3RleHQ+Cjwvc3ZnPgo='">
+                                <img ng-if="!person.PrimaryThumbnail" 
+                                     src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDE1MCAxNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIiBmaWxsPSIjZGRkIi8+Cjx0ZXh0IHg9Ijc1IiB5PSI3NSIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+Tm8gSW1hZ2U8L3RleHQ+Cjwvc3ZnPgo=" 
+                                     alt="No image">
+                            </div>
+                            <div class="card-body">
+                                <h5 class="card-title">{{person.Name}}</h5>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Person Details Overlay - Pure JavaScript -->
+    <div id="personOverlay" class="person-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.7); z-index: 99999; align-items: center; justify-content: center; padding: 20px;">
+        <div class="person-overlay-content" style="background: white; border-radius: 8px; max-width: 90%; max-height: 90%; width: 800px; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);">
+            <div class="overlay-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #eee; background: #f8f9fa; border-radius: 8px 8px 0 0;">
+                <h4 id="overlayPersonName" style="margin: 0; color: #333;">Person Name</h4>
+                <button type="button" onclick="hideOverlay()" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #666; padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;">×</button>
+            </div>
+            <div class="overlay-body" style="padding: 20px; overflow-y: auto; flex: 1;">
+                <div id="overlayPersonInfo">
+                    <div class="overlay-section" style="margin-bottom: 30px;">
+                        <h6 style="color: #333; margin-bottom: 15px; font-weight: 600; border-bottom: 2px solid #007bff; padding-bottom: 5px;">Basic Information</h6>
+                        <div id="overlayInfoGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
+                            <!-- Info will be populated by JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <div id="overlayThumbnailsSection" class="overlay-section" style="margin-bottom: 30px; display: none;">
+                        <h6 id="overlayThumbnailsTitle" style="color: #333; margin-bottom: 15px; font-weight: 600; border-bottom: 2px solid #007bff; padding-bottom: 5px;">Face Thumbnails</h6>
+                        <div id="overlayThumbnailsGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px;">
+                            <!-- Thumbnails will be populated by JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <div id="overlayImagesSection" class="overlay-section" style="display: none;">
+                        <h6 id="overlayImagesTitle" style="color: #333; margin-bottom: 15px; font-weight: 600; border-bottom: 2px solid #007bff; padding-bottom: 5px;">Associated Images</h6>
+                        <div id="overlayImagesGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
+                            <!-- Images will be populated by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="overlay-footer" style="padding: 20px; border-top: 1px solid #eee; background: #f8f9fa; border-radius: 0 0 8px 8px; display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" onclick="hideOverlay()" style="padding: 8px 16px; background-color: #6c757d; border-color: #6c757d; color: white; border-radius: 4px; border: 1px solid #ddd; cursor: pointer;">Close</button>
+                <button type="button" id="deletePersonBtn" onclick="deletePersonJS()" style="padding: 8px 16px; background-color: #dc3545; border-color: #dc3545; color: white; border-radius: 4px; border: 1px solid #ddd; cursor: pointer;">Delete Person</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variable to store current person
+        let currentPerson = null;
+        
+        // Ensure overlay is hidden when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            const overlay = document.getElementById('personOverlay');
+            if (overlay) {
+                overlay.style.display = 'none';
+            }
+        });
+
+        // Show overlay with person details
+        function showPersonOverlayJS(element, person) {
+            currentPerson = person;
+            
+            // Update overlay content
+            document.getElementById('overlayPersonName').textContent = person.Name;
+            
+            // Update basic info
+            const infoGrid = document.getElementById('overlayInfoGrid');
+            infoGrid.innerHTML = `
+                <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; border-left: 3px solid #007bff;">
+                    <strong>Name:</strong> ${person.Name}
+                </div>
+                <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; border-left: 3px solid #007bff;">
+                    <strong>Email:</strong> ${person.Email || 'Not provided'}
+                </div>
+                <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; border-left: 3px solid #007bff;">
+                    <strong>Created:</strong> ${new Date(person.CreatedDate).toLocaleString()}
+                </div>
+                <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; border-left: 3px solid #007bff;">
+                    <strong>Last Seen:</strong> ${person.LastSeenDate ? new Date(person.LastSeenDate).toLocaleString() : 'Never'}
+                </div>
+                <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; border-left: 3px solid #007bff;">
+                    <strong>Total Tags:</strong> ${person.TotalTags}
+                </div>
+                <div style="padding: 10px; background: #f8f9fa; border-radius: 4px; border-left: 3px solid #007bff;">
+                    <strong>Recognition Count:</strong> ${person.RecognitionCount}
+                </div>
+            `;
+            
+            // Show thumbnails if available
+            if (person.Thumbnails && person.Thumbnails.length > 0) {
+                const thumbnailsSection = document.getElementById('overlayThumbnailsSection');
+                const thumbnailsTitle = document.getElementById('overlayThumbnailsTitle');
+                const thumbnailsGrid = document.getElementById('overlayThumbnailsGrid');
+                
+                thumbnailsTitle.textContent = `Face Thumbnails (${person.Thumbnails.length})`;
+                thumbnailsGrid.innerHTML = person.Thumbnails.map(thumb => `
+                    <div style="text-align: center;">
+                        <img src="${thumb.ThumbnailUrl}" 
+                             style="width: 80px; height: 80px; object-fit: cover; border-radius: 50%; cursor: pointer; border: 3px solid ${thumb.IsPrimary ? '#007bff' : '#ddd'};"
+                             alt="Face thumbnail"
+                             title="${thumb.IsPrimary ? 'Primary thumbnail' : 'Click to set as primary'}"
+                             onclick="setPrimaryThumbnailJS(${person.Id}, ${thumb.Id})">
+                    </div>
+                `).join('');
+                thumbnailsSection.style.display = 'block';
+            } else {
+                document.getElementById('overlayThumbnailsSection').style.display = 'none';
+            }
+            
+            // Show overlay
+            document.getElementById('personOverlay').style.display = 'flex';
+        }
+
+        // Hide overlay
+        function hideOverlay() {
+            document.getElementById('personOverlay').style.display = 'none';
+            currentPerson = null;
+        }
+
+
+
+        // Delete person function
+        function deletePersonJS() {
+            if (!currentPerson) return;
+            
+            if (!confirm('Are you sure you want to delete this person? This action cannot be undone.')) {
+                return;
+            }
+            
+            // Here you would make an API call to delete the person
+            alert('Delete functionality would be implemented here');
+            hideOverlay();
+        }
+
+        // Set primary thumbnail function
+        function setPrimaryThumbnailJS(personId, thumbnailId) {
+            alert('Set primary thumbnail functionality would be implemented here');
+        }
+    </script>
+</body>
+</html>

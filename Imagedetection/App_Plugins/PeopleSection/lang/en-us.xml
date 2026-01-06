@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<language alias="en" intName="English (US)" localName="English (US)" lcid="" culture="en-US">
+  <area alias="sections">
+    <key alias="peopleSection">People</key>
+  </area>
+  <area alias="treeHeaders">
+    <key alias="peopleGroup">People Management</key>
+  </area>
+</language> 

@@ -1,0 +1,33 @@
+﻿@inherits UmbracoViewPage<BlockListItem>
+@using Umbraco.Cms.Core.Models.Blocks
+@using Clean.Core.Extensions
+
+@{
+    var row = Model.Content as ImageRow;
+    var settings = Model.Settings as ImageRowSettings;
+    if (settings?.Hide ?? false) { return; }
+
+    var spacingClasses = "";
+    if (Model.Settings is ISpacingProperties spacing)
+    {
+        spacingClasses = Clean.Core.Helpers.SpacingHelper.GetSpacingClasses(spacing.PaddingTop, spacing.PaddingBottom, spacing.PaddingLeft, spacing.PaddingRight, spacing.MarginTop, spacing.MarginBottom, spacing.MarginLeft, spacing.MarginRight);
+    }
+}
+
+<div class="image @(spacingClasses)">
+    <div class="face-detection-container" 
+         data-media-udi="@row.Image.Key" 
+         data-image-url="@row.Image.Url()">
+        <img src="@row.Image.Url()" alt="@row.Image.Content.GetAltText()" class="img-fluid face-detection-image">
+        <div class="face-overlay"></div>
+        <div class="face-tooltip" style="display: none;"></div>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(row.Caption))
+    {
+        <p class="caption">@row.Caption</p>
+    }
+</div>
+
+<link rel="stylesheet" href="/css/face-detection.css">
+<script src="/js/face-detection-display.js"></script>
+

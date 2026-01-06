@@ -1,0 +1,20 @@
+{
+  "contentApps": [
+    {
+      "name": "Face Detection",
+      "alias": "faceDetection",
+      "weight": 1,
+      "icon": "icon-users",
+      "view": "~/App_Plugins/FaceDetection/index.html",
+      "show": [
+        "+media/Image"
+      ]
+    }
+  ],
+  "javascript": [
+    "~/App_Plugins/FaceDetection/js/face-detection.controller.js"
+  ],
+  "css": [
+    "~/App_Plugins/FaceDetection/css/face-detection.css"
+  ]
+} 

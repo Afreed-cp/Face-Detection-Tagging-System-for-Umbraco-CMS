@@ -1,0 +1,23 @@
+{
+  "sections": [
+    {
+      "alias": "peopleSection",
+      "name": "People"
+    }
+  ],
+                  "javascript": [
+                  "~/App_Plugins/PeopleSection/js/people-section.controller.js?v=1.02",
+                  "~/App_Plugins/PeopleSection/js/people-section.route.js?v=1.00"
+                ],
+  "css": [
+    "~/App_Plugins/PeopleSection/css/people-section.css?v=1.02"
+  ],
+  "trees": [
+    {
+      "alias": "peopleTree",
+      "title": "People Management",
+      "icon": "icon-users",
+      "sortOrder": 1
+    }
+  ]
+} 

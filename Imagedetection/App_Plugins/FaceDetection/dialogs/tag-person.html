@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Tag Person</title>
+    <style>
+        .umb-dialog-body {
+            padding: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .list-group {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .list-group-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .list-group-item:hover {
+            background-color: #f8f9fa;
+        }
+        .list-group-item:last-child {
+            border-bottom: none;
+        }
+        .badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .bg-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .text-muted {
+            color: #6c757d;
+        }
+        .text-danger {
+            color: #dc3545;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .d-flex {
+            display: flex;
+        }
+        .justify-content-between {
+            justify-content: space-between;
+        }
+        .align-items-center {
+            align-items: center;
+        }
+        .mb-2 {
+            margin-bottom: 8px;
+        }
+        .mb-3 {
+            margin-bottom: 15px;
+        }
+        .gap-2 {
+            gap: 8px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        .btn-success {
+            background-color: #28a745;
+            color: white;
+        }
+        .btn-link {
+            background: none;
+            color: #007bff;
+            text-decoration: underline;
+        }
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .umb-dialog-footer {
+            padding: 15px 20px;
+            border-top: 1px solid #eee;
+            background-color: #f8f9fa;
+        }
+        .umb-btn-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        hr {
+            border: none;
+            border-top: 1px solid #eee;
+            margin: 20px 0;
+        }
+        .recognition-info {
+            background-color: #e7f3ff;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+        .recognition-info strong {
+            color: #0056b3;
+        }
+        
+        .alert {
+            padding: 12px 16px;
+            margin-bottom: 15px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+        }
+        
+        .alert-info {
+            color: #0c5460;
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+        }
+        
+        .alert-warning {
+            color: #856404;
+            background-color: #fff3cd;
+            border-color: #ffeaa7;
+        }
+    </style>
+</head>
+<body>
+    <div ng-controller="TagPersonDialogController">
+        <div class="umb-dialog-body">
+            <!-- Recognition Info (for recognized faces) -->
+            <div ng-if="isRecognized" class="recognition-info">
+                <strong>Current Recognition:</strong> {{actualModel.face.recognizedPersonName}} ({{(actualModel.face.recognitionConfidence * 100).toFixed(1)}}% confidence)
+            </div>
+            
+            <!-- For recognized people: Edit mode -->
+            <div ng-if="isRecognized">
+                <div class="form-group">
+                    <label class="form-label">Person Name:</label>
+                    <input type="text" class="form-control" ng-model="personName" placeholder="Enter person name" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email (optional):</label>
+                    <input type="email" class="form-control" ng-model="personEmail" placeholder="Enter email">
+                </div>
+            </div>
+            
+            <!-- For unrecognized people: Selection mode -->
+            <div ng-if="!isRecognized">
+                <div class="form-group">
+                    <label class="form-label">Select from existing people:</label>
+                    <div class="list-group mb-3">
+                        <div ng-if="loading" class="text-center text-muted">Loading people...</div>
+                        <div ng-if="!loading && (!people || people.length === 0)" class="text-center text-muted">No people in database yet</div>
+                        <div ng-if="!loading && people && people.length > 0">
+                            <div ng-repeat="person in people" class="list-group-item d-flex justify-content-between align-items-center" 
+                                 ng-click="selectPerson(person)">
+                                <div>
+                                    <strong>{{person.name}}</strong>
+                                    <br><small class="text-muted" ng-if="person.email">{{person.email}}</small>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge bg-primary">{{person.totalTags}} tags</span>
+                                    <br><small class="text-muted">{{person.recognitionCount}} recognitions</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <hr>
+                
+            <div class="form-group">
+                    <label class="form-label">Or add new person:</label>
+                    <input type="text" class="form-control mb-2" ng-model="newPersonName" placeholder="Enter new person name">
+                    <input type="email" class="form-control" ng-model="newPersonEmail" placeholder="Enter email (optional)">
+                </div>
+            </div>
+            
+            <!-- Debug Info -->
+            <div class="alert alert-info">
+                <strong>Debug Info:</strong>
+                <br>Model: {{model | json}}
+                <br>Actual Model: {{actualModel | json}}
+                <br>Is Recognized: {{isRecognized}}
+            </div>
+            
+            <!-- Fallback: Always show basic form if model is not working -->
+            <div ng-if="!actualModel || !actualModel.face" class="alert alert-warning">
+                <strong>Warning:</strong> Model data not available. Showing basic form.
+            </div>
+            
+            <!-- Basic form fallback -->
+            <div ng-if="!actualModel || !actualModel.face">
+                <div class="form-group">
+                    <label class="form-label">Person Name:</label>
+                    <input type="text" class="form-control" ng-model="personName" placeholder="Enter person name" required>
+                </div>
+            <div class="form-group">
+                    <label class="form-label">Email (optional):</label>
+                    <input type="email" class="form-control" ng-model="personEmail" placeholder="Enter email">
+                </div>
+            </div>
+        </div>
+        
+        <div class="umb-dialog-footer">
+            <div class="umb-btn-toolbar">
+                <button class="btn btn-link" ng-click="close()">Cancel</button>
+                <button ng-if="isRecognized" 
+                        class="btn btn-primary" ng-click="save()" ng-disabled="!personName">Save Changes</button>
+                <button ng-if="!isRecognized" 
+                        class="btn btn-success" ng-click="addNewPerson()" ng-disabled="!newPersonName">Add New Person</button>
+                <button ng-if="!actualModel || !actualModel.face" 
+                        class="btn btn-primary" ng-click="save()" ng-disabled="!personName">Save</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 

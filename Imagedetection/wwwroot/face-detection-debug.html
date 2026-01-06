@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Detection Debug</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .debug-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .debug-title {
+            color: #333;
+            border-bottom: 2px solid #007acc;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .btn {
+            background: #007acc;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .btn:hover {
+            background: #005a9e;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-success {
+            background: #28a745;
+        }
+        
+        .btn-success:hover {
+            background: #218838;
+        }
+        
+        .result {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border-color: #f5c6cb;
+        }
+        
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border-color: #c3e6cb;
+        }
+        
+        .input-group {
+            margin: 10px 0;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        .input-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="debug-section">
+        <h1 class="debug-title">Face Detection Debug Tool</h1>
+        <p>Use this tool to debug face detection API issues and check what data is available in the database.</p>
+    </div>
+
+    <div class="debug-section">
+        <h2 class="debug-title">Database Debug</h2>
+        <button class="btn" onclick="getAllDetections()">Get All Face Detections</button>
+        <button class="btn btn-danger" onclick="clearCache()">Clear Browser Cache</button>
+        <div id="detectionsResult" class="result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2 class="debug-title">Media UDI Debug</h2>
+        <div class="input-group">
+            <label for="mediaUdi">Media UDI:</label>
+            <input type="text" id="mediaUdi" placeholder="cd0caf81-f450-451c-a24c-7e0f9924536c" value="cd0caf81-f450-451c-a24c-7e0f9924536c">
+        </div>
+        <button class="btn" onclick="debugMediaUdi()">Debug Media UDI</button>
+        <button class="btn btn-success" onclick="testPublicApi()">Test Public API</button>
+        <div id="mediaUdiResult" class="result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2 class="debug-title">API Endpoints Test</h2>
+        <button class="btn" onclick="testAllEndpoints()">Test All Endpoints</button>
+        <div id="endpointsResult" class="result"></div>
+    </div>
+
+    <script>
+        function showResult(elementId, data, isError = false) {
+            const element = document.getElementById(elementId);
+            const className = isError ? 'result error' : 'result success';
+            element.className = className;
+            element.textContent = typeof data === 'object' ? JSON.stringify(data, null, 2) : data;
+        }
+
+        async function getAllDetections() {
+            try {
+                const response = await fetch('/api/facetagging/debug/detections');
+                const data = await response.json();
+                showResult('detectionsResult', data);
+            } catch (error) {
+                showResult('detectionsResult', `Error: ${error.message}`, true);
+            }
+        }
+
+        async function debugMediaUdi() {
+            const mediaUdi = document.getElementById('mediaUdi').value;
+            if (!mediaUdi) {
+                showResult('mediaUdiResult', 'Please enter a Media UDI', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/facetagging/debug/media/${mediaUdi}`);
+                const data = await response.json();
+                showResult('mediaUdiResult', data);
+            } catch (error) {
+                showResult('mediaUdiResult', `Error: ${error.message}`, true);
+            }
+        }
+
+        async function testPublicApi() {
+            const mediaUdi = document.getElementById('mediaUdi').value;
+            if (!mediaUdi) {
+                showResult('mediaUdiResult', 'Please enter a Media UDI', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/facetagging/public/media/${mediaUdi}`);
+                const data = await response.json();
+                showResult('mediaUdiResult', {
+                    status: response.status,
+                    statusText: response.statusText,
+                    data: data
+                });
+            } catch (error) {
+                showResult('mediaUdiResult', `Error: ${error.message}`, true);
+            }
+        }
+
+        async function testAllEndpoints() {
+            const results = [];
+            
+            // Test debug endpoints
+            try {
+                const debugResponse = await fetch('/api/facetagging/debug/detections');
+                results.push({
+                    endpoint: '/api/facetagging/debug/detections',
+                    status: debugResponse.status,
+                    statusText: debugResponse.statusText
+                });
+            } catch (error) {
+                results.push({
+                    endpoint: '/api/facetagging/debug/detections',
+                    error: error.message
+                });
+            }
+
+            // Test public endpoint with sample UDI
+            try {
+                const publicResponse = await fetch('/api/facetagging/public/media/test-udi');
+                results.push({
+                    endpoint: '/api/facetagging/public/media/test-udi',
+                    status: publicResponse.status,
+                    statusText: publicResponse.statusText
+                });
+            } catch (error) {
+                results.push({
+                    endpoint: '/api/facetagging/public/media/test-udi',
+                    error: error.message
+                });
+            }
+
+            showResult('endpointsResult', results);
+        }
+
+        function clearCache() {
+            if (window.faceDetectionDisplay && window.faceDetectionDisplay.clearCache) {
+                window.faceDetectionDisplay.clearCache();
+                showResult('detectionsResult', 'Browser cache cleared successfully');
+            } else {
+                showResult('detectionsResult', 'Face detection display not loaded', true);
+            }
+        }
+
+        // Auto-load detections on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            getAllDetections();
+        });
+    </script>
+</body>
+</html> 

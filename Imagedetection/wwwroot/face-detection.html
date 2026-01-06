@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Detection & Tagging</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .upload-section {
+            border: 2px dashed #ccc;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .upload-section.dragover {
+            border-color: #007bff;
+            background-color: #f8f9fa;
+        }
+        .preview-section {
+            display: none;
+            margin-top: 20px;
+        }
+        .canvas-container {
+            position: relative;
+            display: inline-block;
+            margin: 10px;
+        }
+        canvas {
+            border: 1px solid #ccc;
+            max-width: 100%;
+        }
+        .face-box {
+            position: absolute;
+            border: 2px solid red;
+            background-color: rgba(255, 0, 0, 0.1);
+            cursor: pointer;
+            z-index: 100;
+            pointer-events: auto;
+        }
+        .face-box:hover {
+            background-color: rgba(255, 0, 0, 0.3);
+            border-color: #ff4444;
+        }
+        
+        .face-box.recognized {
+            border: 2px solid #00ff00;
+            background-color: rgba(0, 255, 0, 0.2);
+        }
+        
+        .face-box.recognized:hover {
+            background-color: rgba(0, 255, 0, 0.4);
+            border-color: #44ff44;
+        }
+        .tag-input {
+            position: absolute;
+            background: white;
+            border: 1px solid #ccc;
+            padding: 5px;
+            display: block;
+            z-index: 1000;
+            pointer-events: auto;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .error {
+            color: red;
+            margin: 10px 0;
+        }
+        .success {
+            color: green;
+            margin: 10px 0;
+        }
+        
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            min-width: 400px;
+            max-width: 90vw;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .list-group-item {
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .list-group-item:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .recognition-percentage {
+            position: absolute;
+            top: -20px;
+            left: 0px;
+            background: rgba(0, 255, 0, 0.8);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Face Detection & Tagging System</h1>
+        <a href="/people.html" class="btn btn-outline-primary">
+            <i class="fas fa-users"></i> Manage People
+        </a>
+    </div>
+    
+    <div class="upload-section" id="uploadSection">
+        <h3>Upload Image for Face Detection</h3>
+        <p>Drag and drop an image here or click to select</p>
+        <input type="file" id="fileInput" accept="image/*" style="display: none;">
+        <button onclick="document.getElementById('fileInput').click()">Select Image</button>
+    </div>
+
+    <div class="loading" id="loading">
+        <p>Processing image for face detection...</p>
+    </div>
+
+    <div class="preview-section" id="previewSection">
+        <h3>Detected Faces</h3>
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="imageCanvas"></canvas>
+        </div>
+        <div id="detectionInfo"></div>
+    </div>
+
+    <script>
+        let currentDetectionId = null;
+        let detectedFaces = [];
+
+        // File input handling
+        document.getElementById('fileInput').addEventListener('change', handleFileSelect);
+        
+        // Drag and drop handling
+        const uploadSection = document.getElementById('uploadSection');
+        uploadSection.addEventListener('dragover', handleDragOver);
+        uploadSection.addEventListener('drop', handleDrop);
+        uploadSection.addEventListener('dragenter', handleDragEnter);
+        uploadSection.addEventListener('dragleave', handleDragLeave);
+
+        function handleDragOver(e) {
+            e.preventDefault();
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                processFile(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                processFile(file);
+            }
+        }
+
+        function processFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showError('Please select a valid image file.');
+                return;
+            }
+
+            showLoading(true);
+            
+            const formData = new FormData();
+            formData.append('image', file);
+
+            fetch('/api/facedetection/detect', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                console.log("faces", data)
+                if (data.id) {
+                    currentDetectionId = data.id;
+                    showSuccess(`Detection completed! Found ${data.detectedFaces} faces.`);
+                    displayImage(file);
+                    pollDetectionStatus(data.id);
+                } else {
+                    showError('Detection failed: ' + (data.errorMessage || 'Unknown error'));
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showError('Error uploading image: ' + error.message);
+            });
+        }
+
+        function pollDetectionStatus(detectionId) {
+            fetch(`/api/facedetection/status/${detectionId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.isProcessed) {
+                        loadDetectionResults(detectionId);
+                    } else if (data.errorMessage) {
+                        showError('Detection failed: ' + data.errorMessage);
+                    } else {
+                        // Poll again in 1 second
+                        setTimeout(() => pollDetectionStatus(detectionId), 1000);
+                    }
+                })
+                .catch(error => {
+                    showError('Error checking detection status: ' + error.message);
+                });
+        }
+
+        function loadDetectionResults(detectionId) {
+            fetch(`/api/facedetection/results/${detectionId}`)
+                .then(response => response.json())
+                .then(data => {
+                    console.log("Detection results:", data);
+                    // Convert FaceTags to the format expected by the frontend
+                    detectedFaces = (data.faceTags || []).map(tag => ({
+                        x: tag.x,
+                        y: tag.y,
+                        width: tag.width,
+                        height: tag.height,
+                        confidence: tag.confidence,
+                        recognizedPersonName: tag.recognizedPersonName,
+                        recognitionConfidence: tag.recognitionConfidence
+                    }));
+                    console.log("Processed faces:", detectedFaces);
+                    drawFaceBoxes();
+                })
+                .catch(error => {
+                    showError('Error loading detection results: ' + error.message);
+                });
+        }
+
+        function displayImage(file) {
+            const canvas = document.getElementById('imageCanvas');
+            const ctx = canvas.getContext('2d');
+            const img = new Image();
+            
+            img.onload = function() {
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                document.getElementById('previewSection').style.display = 'block';
+            };
+            
+            img.src = URL.createObjectURL(file);
+        }
+
+        function drawFaceBoxes() {
+            console.log('drawFaceBoxes called with faces:', detectedFaces);
+            
+            const container = document.getElementById('canvasContainer');
+            const canvas = document.getElementById('imageCanvas');
+            
+            // Clear existing face boxes
+            const existingBoxes = container.querySelectorAll('.face-box');
+            existingBoxes.forEach(box => box.remove());
+
+            detectedFaces.forEach((face, index) => {
+                console.log('Creating face box for face:', face, 'index:', index);
+                
+                const faceBox = document.createElement('div');
+                faceBox.className = (face.recognizedPersonName && face.recognizedPersonName !== 'Unknown') ? 'face-box recognized' : 'face-box';
+                faceBox.style.left = face.x + 'px';
+                faceBox.style.top = face.y + 'px';
+                faceBox.style.width = face.width + 'px';
+                faceBox.style.height = face.height + 'px';
+                faceBox.style.position = 'absolute';
+                faceBox.style.zIndex = '100';
+                
+                // Add recognition percentage label for recognized faces
+                if (face.recognizedPersonName && face.recognizedPersonName !== 'Unknown') {
+                    const percentageLabel = document.createElement('div');
+                    percentageLabel.className = 'recognition-percentage';
+                    percentageLabel.textContent = `${(face.recognitionConfidence * 100).toFixed(0)}%`;
+                    percentageLabel.style.position = 'absolute';
+                    percentageLabel.style.top = '-20px';
+                    percentageLabel.style.left = '0px';
+                    percentageLabel.style.background = 'rgba(0, 255, 0, 0.8)';
+                    percentageLabel.style.color = 'white';
+                    percentageLabel.style.padding = '2px 6px';
+                    percentageLabel.style.borderRadius = '3px';
+                    percentageLabel.style.fontSize = '10px';
+                    percentageLabel.style.fontWeight = 'bold';
+                    faceBox.appendChild(percentageLabel);
+                }
+                faceBox.title = (face.recognizedPersonName && face.recognizedPersonName !== 'Unknown') ? 
+                    `${face.recognizedPersonName} (${(face.recognitionConfidence * 100).toFixed(1)}% recognition)` :
+                    `Face ${index + 1} (${(face.confidence * 100).toFixed(1)}% confidence)`;
+                
+                faceBox.addEventListener('click', (e) => {
+                    console.log('Face box clicked:', face, 'index:', index);
+                    e.stopPropagation();
+                    showTagInput(faceBox, face, index);
+                });
+                
+                container.appendChild(faceBox);
+            });
+
+            updateDetectionInfo();
+        }
+
+        function showTagInput(faceBox, face, index) {
+            console.log('showTagInput called for face:', face, 'index:', index);
+            
+            // Check if face is already recognized
+            if (face.recognizedPersonName && face.recognizedPersonName !== 'Unknown') {
+                // Show edit modal for recognized person
+                showEditRecognizedPersonModal(face, index);
+            } else {
+                // Show selection modal for unrecognized person
+                showPersonSelectionModal(face, index);
+            }
+        }
+
+        function showEditTagModal(face, index) {
+            // Create a simple modal for editing tags
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 10000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            `;
+            
+            const modalContent = document.createElement('div');
+            modalContent.className = 'modal-content';
+            modalContent.style.cssText = `
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                min-width: 300px;
+            `;
+            
+            modalContent.innerHTML = `
+                <h4>Edit Face Tag</h4>
+                <p>Face ${index + 1} (${(face.confidence * 100).toFixed(1)}% confidence)</p>
+                <div class="mb-3">
+                    <label class="form-label">Person Name:</label>
+                    <input type="text" id="editPersonName" class="form-control" placeholder="Enter person name">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Email (optional):</label>
+                    <input type="email" id="editPersonEmail" class="form-control" placeholder="Enter email">
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                    <button class="btn btn-primary" onclick="saveEditedTag(${JSON.stringify(face).replace(/"/g, '&quot;')}, ${index})">Save</button>
+                </div>
+            `;
+            
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Focus on the name input
+            setTimeout(() => {
+                document.getElementById('editPersonName').focus();
+            }, 100);
+        }
+
+        function closeEditModal() {
+            const modal = document.querySelector('.modal-overlay');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        function saveEditedTag(face, index) {
+            const personName = document.getElementById('editPersonName').value.trim();
+            const personEmail = document.getElementById('editPersonEmail').value.trim();
+            
+            if (!personName) {
+                showError('Person name is required');
+                return;
+            }
+            
+            addTag(face, personName, personEmail);
+            closeEditModal();
+        }
+
+        function showEditRecognizedPersonModal(face, index) {
+            // Create modal for editing recognized person
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 10000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            `;
+            
+            const modalContent = document.createElement('div');
+            modalContent.className = 'modal-content';
+            modalContent.style.cssText = `
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                min-width: 400px;
+            `;
+            
+            modalContent.innerHTML = `
+                <h4>Edit Recognized Person</h4>
+                <p><strong>Current Recognition:</strong> ${face.recognizedPersonName} (${(face.recognitionConfidence * 100).toFixed(1)}% confidence)</p>
+                <p>Face ${index + 1} (${(face.confidence * 100).toFixed(1)}% detection confidence)</p>
+                <div class="mb-3">
+                    <label class="form-label">Person Name:</label>
+                    <input type="text" id="editRecognizedPersonName" class="form-control" value="${face.recognizedPersonName}" placeholder="Enter person name">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Email (optional):</label>
+                    <input type="email" id="editRecognizedPersonEmail" class="form-control" placeholder="Enter email">
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                    <button class="btn btn-primary" onclick="saveEditedRecognizedPerson(${JSON.stringify(face).replace(/"/g, '&quot;')}, ${index})">Save Changes</button>
+                </div>
+            `;
+            
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Focus on the name input
+            setTimeout(() => {
+                document.getElementById('editRecognizedPersonName').focus();
+            }, 100);
+        }
+
+        function showPersonSelectionModal(face, index) {
+            // Create modal for selecting from existing people or adding new
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 10000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            `;
+            
+            const modalContent = document.createElement('div');
+            modalContent.className = 'modal-content';
+            modalContent.style.cssText = `
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                min-width: 500px;
+                max-height: 80vh;
+                overflow-y: auto;
+            `;
+            
+            modalContent.innerHTML = `
+                <h4>Select or Add Person</h4>
+                <p>Face ${index + 1} (${(face.confidence * 100).toFixed(1)}% detection confidence)</p>
+                <div class="mb-3">
+                    <label class="form-label">Select from existing people:</label>
+                    <div id="existingPeopleList" class="list-group mb-3">
+                        <div class="text-center text-muted">Loading people...</div>
+                    </div>
+                </div>
+                <hr>
+                <div class="mb-3">
+                    <label class="form-label">Or add new person:</label>
+                    <input type="text" id="newPersonName" class="form-control mb-2" placeholder="Enter new person name">
+                    <input type="email" id="newPersonEmail" class="form-control" placeholder="Enter email (optional)">
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                    <button class="btn btn-success" onclick="addNewPerson(${JSON.stringify(face).replace(/"/g, '&quot;')}, ${index})">Add New Person</button>
+                </div>
+            `;
+            
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Load existing people
+            loadExistingPeople();
+        }
+
+        function loadExistingPeople() {
+            fetch('/api/facetagging/people')
+                .then(response => response.json())
+                .then(people => {
+                    const peopleList = document.getElementById('existingPeopleList');
+                    if (people.length === 0) {
+                        peopleList.innerHTML = '<div class="text-center text-muted">No people in database yet</div>';
+                        return;
+                    }
+                    
+                    peopleList.innerHTML = people.map(person => `
+                        <button class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" 
+                                onclick="selectExistingPerson('${person.name}', ${person.id})">
+                            <div>
+                                <strong>${person.name}</strong>
+                                ${person.email ? `<br><small class="text-muted">${person.email}</small>` : ''}
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-primary rounded-pill">${person.totalTags} tags</span>
+                                <br><small class="text-muted">${person.recognitionCount} recognitions</small>
+                            </div>
+                        </button>
+                    `).join('');
+                })
+                .catch(error => {
+                    console.error('Error loading people:', error);
+                    document.getElementById('existingPeopleList').innerHTML = 
+                        '<div class="text-center text-danger">Error loading people</div>';
+                });
+        }
+
+        function selectExistingPerson(personName, personId) {
+            // Get the current face data from the global detectedFaces array
+            // We need to find which face is currently being processed
+            const modal = document.querySelector('.modal-overlay');
+            const modalContent = modal.querySelector('.modal-content');
+            const faceText = modalContent.querySelector('p').textContent;
+            const faceIndexMatch = faceText.match(/Face (\d+)/);
+            
+            if (faceIndexMatch) {
+                const faceIndex = parseInt(faceIndexMatch[1]) - 1; // Convert to 0-based index
+                if (detectedFaces[faceIndex]) {
+                    addTag(detectedFaces[faceIndex], personName);
+                    closeEditModal();
+                }
+            }
+        }
+
+        function addNewPerson(face, index) {
+            const personName = document.getElementById('newPersonName').value.trim();
+            const personEmail = document.getElementById('newPersonEmail').value.trim();
+            
+            if (!personName) {
+                showError('Person name is required');
+                return;
+            }
+            
+            // Get the current face data from the global detectedFaces array
+            const modal = document.querySelector('.modal-overlay');
+            const modalContent = modal.querySelector('.modal-content');
+            const faceText = modalContent.querySelector('p').textContent;
+            const faceIndexMatch = faceText.match(/Face (\d+)/);
+            
+            if (faceIndexMatch) {
+                const faceIndex = parseInt(faceIndexMatch[1]) - 1; // Convert to 0-based index
+                if (detectedFaces[faceIndex]) {
+                    addTag(detectedFaces[faceIndex], personName, personEmail);
+                    closeEditModal();
+                }
+            }
+        }
+
+        function saveEditedRecognizedPerson(face, index) {
+            const personName = document.getElementById('editRecognizedPersonName').value.trim();
+            const personEmail = document.getElementById('editRecognizedPersonEmail').value.trim();
+            
+            if (!personName) {
+                showError('Person name is required');
+                return;
+            }
+            
+            addTag(face, personName, personEmail);
+            closeEditModal();
+        }
+
+        function addTag(face, personName, personEmail = '') {
+            if (!personName.trim()) return;
+
+            const tagData = {
+                faceDetectionId: currentDetectionId,
+                personName: personName.trim(),
+                personEmail: personEmail.trim(),
+                x: face.x,
+                y: face.y,
+                width: face.width,
+                height: face.height,
+                confidence: face.confidence,
+                taggedBy: 'Web User'
+            };
+
+            console.log('Sending tag data:', tagData);
+
+            fetch('/api/facetagging/tag', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(tagData)
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    return response.text().then(text => {
+                        throw new Error(`HTTP ${response.status}: ${text}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Tag response:', data);
+                showSuccess(`Tagged as "${personName}" successfully!`);
+            })
+            .catch(error => {
+                console.error('Error adding tag:', error);
+                showError('Error adding tag: ' + error.message);
+            });
+        }
+
+        function updateDetectionInfo() {
+            const info = document.getElementById('detectionInfo');
+            info.innerHTML = `
+                <h4>Detection Results:</h4>
+                <p>Total faces detected: ${detectedFaces.length}</p>
+                <p>Click on a face box to add a tag</p>
+            `;
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.body.insertBefore(errorDiv, document.body.firstChild);
+            setTimeout(() => errorDiv.remove(), 5000);
+        }
+
+        function showSuccess(message) {
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.textContent = message;
+            document.body.insertBefore(successDiv, document.body.firstChild);
+            setTimeout(() => successDiv.remove(), 5000);
+        }
+    </script>
+</body>
+</html> 
